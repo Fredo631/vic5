@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
+<title>VIC Government Services</title>
+<meta name="theme-color" content="#0B3D91" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="VIC Services" />
+<link rel="apple-touch-icon" href="image1.jpg">
+<link rel="icon" type="image/jpeg" href="image1.jpg">
+<link rel="manifest" href="manifest.json" />
+<style>
+  :root{
+    --vic-red:#C8102E;
+    --vic-navy:#0B3D91;
+    --vic-navy-dark:#082A63;
+    --vic-green:#DCEFE3;
+    --ink:#132226;
+    --paper:#F4F6F5;
+    --gold:#C9A15A;
+    --muted:#7C8B89;
+    --line:#E3E8E7;
+    --orange:#F5821F;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{
+    margin:0;padding:0;height:100%;background:#E9ECEB;
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;overscroll-behavior:none;
+  }
+  button,a{font-family:inherit;border:none;background:none;cursor:pointer;-webkit-appearance:none;text-decoration:none;}
+  svg{display:block;}
+  .stage{width:100%;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:32px 0;}
+  .phone{position:relative;width:375px;height:780px;border-radius:46px;overflow:hidden;background:#000;padding:10px;box-shadow:0 30px 60px rgba(0,0,0,0.35);}
+  .screen{position:relative;width:100%;height:100%;border-radius:38px;overflow:hidden;background:var(--paper);}
+  .notch{position:absolute;top:0;left:50%;transform:translateX(-50%);width:120px;height:26px;background:#000;border-radius:0 0 16px 16px;z-index:50;}
+  .view{position:absolute;inset:0;display:none;flex-direction:column;}
+  .view.active{display:flex;}
+
+  @keyframes spin{to{transform:rotate(360deg);}}
+  @keyframes holoPulse{0%,100%{opacity:.35}50%{opacity:.7}}
+  .refresh-overlay{
+    position:absolute;left:50%;top:74px;transform:translateX(-50%) translateY(-8px);
+    display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;
+    background:rgba(255,255,255,0.92);color:var(--vic-navy);
+    border:1px solid rgba(11,61,145,0.10);box-shadow:0 8px 24px rgba(0,0,0,0.10);
+    z-index:90;opacity:0;pointer-events:none;transition:opacity .2s ease, transform .2s ease;
+    font-size:12px;font-weight:700;
+  }
+  .refresh-overlay.show{opacity:1;transform:translateX(-50%) translateY(0);}
+  .refresh-spinner{
+    width:14px;height:14px;border-radius:50%;
+    border:2px solid rgba(11,61,145,0.22);border-top-color:var(--vic-navy);
+    animation:spin .8s linear infinite;
+  }
+  .holo-overlay{
+    position:absolute;inset:0;pointer-events:none;overflow:hidden;
+  }
+  .holo-overlay::before{
+    content:"";position:absolute;inset:-30%;
+    background:linear-gradient(115deg, transparent 35%, rgba(255,255,255,0.12) 45%, rgba(255,255,255,0.38) 50%, rgba(255,255,255,0.10) 55%, transparent 65%);
+    mix-blend-mode:screen;
+    transform:translate3d(var(--hx, 0px), var(--hy, 0px), 0) rotate(-18deg);
+    animation:holoPulse 4s ease-in-out infinite;
+  }
+  .holo-overlay::after{
+    content:"";position:absolute;inset:0;
+    background:radial-gradient(circle at 50% 50%, rgba(255,255,255,0.10), transparent 55%);
+    transform:translate3d(calc(var(--hx, 0px) * -0.35), calc(var(--hy, 0px) * -0.35), 0);
+    opacity:.9;
+  }
+
+  @media (display-mode: standalone), (display-mode: fullscreen) {
+    .stage{padding:0;}
+    .phone{width:100vw;height:100vh;border-radius:0;padding:0;box-shadow:none;}
+    .screen{border-radius:0;}
+    .notch{display:none;}
+  }
+  @media (max-width:430px){
+    .stage{padding:0;}
+    .phone{width:100vw;height:100vh;border-radius:0;padding:0;box-shadow:none;}
+    .screen{border-radius:0;}
+    .notch{display:none;}
+  }
+
+  .statusbar{display:flex;align-items:center;justify-content:space-between;padding:12px 28px 4px;font-size:13px;font-weight:600;color:var(--ink);}
+  .statusbar.dark{color:#fff;}
+  .statusbar-icons{display:flex;align-items:center;gap:4px;}
+  .topbar{display:flex;align-items:center;padding:4px 12px 12px;color:var(--ink);}
+  .topbar .back{width:36px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:50%;flex:0 0 36px;}
+  .topbar .back:active{opacity:0.6;}
+  .topbar .title{flex:1;text-align:center;font-weight:600;font-size:17px;margin-right:36px;}
+  .tabbar{position:absolute;left:0;right:0;bottom:0;display:flex;border-top:1px solid var(--line);background:rgba(255,255,255,0.94);backdrop-filter:blur(10px);padding-bottom:22px;z-index:40;}
+  .tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding-top:8px;color:#8A9694;}
+  .tab.active{color:var(--vic-navy);}
+  .tab span{font-size:10px;font-weight:500;}
+  .home{height:100%;display:flex;flex-direction:column;background:var(--paper);}
+  .home-header{padding:8px 20px 16px;}
+  .home-header .greet{color:var(--vic-navy);font-size:13px;font-weight:600;margin:0;}
+  .home-header h1{color:var(--ink);font-size:24px;font-weight:800;margin:2px 0 0;}
+  .section-label{padding:0 20px;margin-bottom:12px;}
+  .section-label span{color:var(--muted);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.4px;}
+  .home-scroll{flex:1;overflow-y:auto;padding:0 20px 112px;display:flex;flex-direction:column;gap:12px;}
+  .service-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  .service-tile{
+    border-radius:18px;border:1px solid var(--line);background:#fff;padding:16px;
+    display:flex;flex-direction:column;align-items:flex-start;gap:10px;text-align:left;position:relative;overflow:hidden;
+  }
+  .service-tile:active{transform:scale(0.97);}
+  .service-tile .tile-icon{width:38px;height:38px;border-radius:11px;display:flex;align-items:center;justify-content:center;}
+  .service-tile .tile-title{font-size:14px;font-weight:700;color:var(--ink);margin:0;}
+  .service-tile .tile-sub{font-size:11px;color:var(--muted);margin:0;}
+  .featured-card{
+    border-radius:18px;padding:16px;text-align:left;position:relative;overflow:hidden;width:100%;
+    background:linear-gradient(135deg,var(--vic-navy-dark) 0%,var(--vic-navy) 100%);color:#fff;
+  }
+  .featured-card:active{transform:scale(0.98);}
+  .featured-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;}
+  .featured-top .label{font-size:11px;font-weight:700;letter-spacing:0.5px;color:rgba(255,255,255,0.85);}
+  .featured-bottom{display:flex;align-items:flex-end;justify-content:space-between;}
+  .featured-bottom .name{font-size:16px;font-weight:700;margin:0;}
+  .featured-bottom .meta{font-size:12px;color:rgba(255,255,255,0.7);margin:2px 0 0;}
+  .detail{height:100%;display:flex;flex-direction:column;background:#fff;}
+  .lic-topbar{display:flex;align-items:center;padding:2px 8px 8px;}
+  .lic-topbar .back{width:36px;height:36px;display:flex;align-items:center;justify-content:center;color:var(--orange);}
+  .lic-topbar .title{flex:1;text-align:center;font-weight:700;font-size:16px;color:var(--ink);margin-right:36px;}
+  .lic-refresh{text-align:center;font-size:11px;color:var(--muted);padding-bottom:10px;}
+  .lic-banner{background:var(--vic-red);color:#fff;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;}
+  .lic-banner .b-title{font-size:13px;font-weight:800;margin:0;line-height:1.3;}
+  .lic-banner .b-sub{font-size:11px;margin:2px 0 0;opacity:0.9;}
+  .lic-banner .b-mark{font-size:11px;font-weight:800;letter-spacing:0.5px;opacity:0.95;}
+  .lic-green{padding:0;margin:0;width:100%;position:relative;overflow:hidden;background:transparent;}
+  .lic-photo{width:100%;height:188px;border-radius:0;overflow:hidden;background:#fff;border:none;display:block;position:relative;}
+  .lic-photo img{width:100%;height:100%;object-fit:cover;object-position:center 78%;display:block;}
+  .lic-tabs{display:flex;gap:8px;padding:14px 16px 6px;}
+  .lic-tab{flex:1;text-align:center;padding:9px 0;border-radius:999px;font-size:12px;font-weight:700;background:#F0F2F1;color:var(--muted);}
+  .lic-tab.active{background:var(--vic-navy);color:#fff;}
+  .lic-body{flex:1;overflow-y:auto;padding:14px 20px 40px;position:relative;}
+  .lic-name{font-size:19px;font-weight:800;color:var(--ink);margin:4px 0 18px;letter-spacing:0.3px;}
+  .lic-fields{display:grid;grid-template-columns:1fr 1fr;gap:16px 12px;}
+  .lic-fields .f-label{font-size:10px;color:var(--muted);text-transform:uppercase;margin:0 0 3px;font-weight:600;}
+  .lic-fields .f-value{font-size:14px;font-weight:700;color:var(--ink);margin:0;}
+  .lic-fields .f-value.p-tag{display:inline-flex;align-items:center;gap:4px;}
+  .p-badge{background:var(--orange);color:#fff;font-size:9px;font-weight:800;padding:1px 5px;border-radius:4px;}
+  .lic-address{margin-top:20px;}
+
+  .svc-banner{padding:18px 20px;color:#fff;position:relative;overflow:hidden;}
+  .svc-banner .s-title{font-size:17px;font-weight:800;margin:0;}
+  .svc-banner .s-sub{font-size:12px;margin:3px 0 0;opacity:0.85;}
+  .svc-body{flex:1;overflow-y:auto;padding:18px 20px 40px;position:relative;}
+  .svc-card{border-radius:16px;padding:16px;background:#fff;border:1px solid var(--line);margin-bottom:14px;}
+  .svc-row{display:flex;align-items:center;justify-content:space-between;padding:9px 0;border-top:1px solid #F0F2F1;}
+  .svc-row:first-of-type{border-top:none;}
+  .svc-row .k{font-size:12px;color:var(--muted);}
+  .svc-row .v{font-size:12px;font-weight:700;color:var(--ink);text-align:right;}
+  .svc-card-head{display:flex;align-items:center;gap:8px;margin-bottom:10px;}
+  .svc-card-head span.t{font-size:13px;font-weight:700;color:var(--ink);}
+
+  .placeholder{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:0 40px;text-align:center;background:var(--paper);}
+  .placeholder-mid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;}
+  .placeholder-icon{width:56px;height:56px;border-radius:18px;background:#0B3D9118;display:flex;align-items:center;justify-content:center;}
+  .placeholder h2{font-size:15px;font-weight:700;color:var(--ink);margin:0;}
+  .placeholder p{font-size:12px;color:var(--muted);margin:0;}
+  .profile{height:100%;display:flex;flex-direction:column;background:var(--paper);}
+  .profile-head{padding:8px 20px 20px;display:flex;flex-direction:column;align-items:center;}
+  .profile-head h1{font-size:19px;font-weight:800;color:var(--ink);margin:0;}
+  .profile-head p{font-size:12px;color:var(--muted);margin:2px 0 0;}
+  .profile-list{flex:1;overflow-y:auto;padding:0 20px 112px;display:flex;flex-direction:column;gap:8px;}
+  .profile-row{display:flex;align-items:center;justify-content:space-between;gap:12px;border-radius:14px;padding:14px 16px;background:#fff;border:1px solid var(--line);width:100%;}
+  .profile-row-left{display:flex;align-items:center;gap:12px;text-align:left;min-width:0;flex:1;}
+  .profile-row span.label{font-size:14px;font-weight:500;color:var(--ink);}
+  .profile-row-left > div{display:flex;flex-direction:column;align-items:flex-start;min-width:0;}
+  .alert-msg{padding:14px 16px;border-radius:14px;background:#fff;border:1px solid var(--line);margin:0 20px 12px;color:var(--ink);font-size:12px;line-height:1.45;display:none;}
+  .alert-msg.show{display:block;}
+  .alert-list{display:flex;flex-direction:column;gap:10px;padding:0 20px 112px;overflow-y:auto;flex:1;}
+  .alert-item{border-radius:16px;background:#fff;border:1px solid var(--line);padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;}
+  .alert-item .left{display:flex;align-items:center;gap:12px;min-width:0;flex:1;text-align:left;}
+  .alert-item .meta{font-size:11px;color:var(--muted);margin-top:2px;}
+  .ext-link{display:inline-flex;align-items:center;gap:6px;color:var(--vic-navy);font-weight:700;font-size:13px;}
+</style>
+</head>
+<body>
+<div class="stage"><div class="phone"><div class="screen"><div class="notch"></div>
+<div class="refresh-overlay" id="refreshOverlay"><div class="refresh-spinner"></div><span>Refreshing</span></div>
+
+<div class="view active" id="view-lock">
+  <div class="lock" style="background:linear-gradient(180deg, var(--vic-navy-dark) 0%, var(--vic-navy) 55%, #061E45 100%);height:100%;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden;">
+    <div class="statusbar dark" data-statusbar></div>
+    <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:0 32px;text-align:center;">
+      <div style="width:64px;height:64px;border-radius:20px;background:rgba(255,255,255,0.12);display:flex;align-items:center;justify-content:center;" data-icon="landmark" data-size="30" data-color="#fff"></div>
+      <h1 style="color:#fff;font-size:24px;font-weight:800;margin:0;">VIC Government Services</h1>
+      <p style="color:rgba(255,255,255,0.7);font-size:13px;max-width:230px;margin:0;">Your licence, ID and government services in one place.</p>
+    </div>
+    <button style="margin-bottom:56px;display:flex;flex-direction:column;align-items:center;gap:8px;" onclick="unlock()">
+      <div style="width:64px;height:64px;border-radius:50%;background:rgba(255,255,255,0.14);display:flex;align-items:center;justify-content:center;" data-icon="fingerprint" data-size="30" data-color="#fff"></div>
+      <span style="color:rgba(255,255,255,0.8);font-size:13px;font-weight:500;">Unlock with Face ID</span>
+    </button>
+  </div>
+</div>
+
+<div class="view" id="view-home">
+  <div class="home">
+    <div class="statusbar" data-statusbar></div>
+    <div class="home-header">
+      <p class="greet">Good afternoon</p>
+      <h1>Jason Wang</h1>
+    </div>
+    <div class="home-scroll" id="homeScroll">
+      <div class="section-label"><span>Digital Licence</span></div>
+      <button class="featured-card" onclick="openDetail('licence')">
+        <div class="featured-top">
+          <span class="label">PROBATIONARY DRIVER LICENCE</span>
+          <span data-icon="chevron" data-size="18" data-color="rgba(255,255,255,0.6)"></span>
+        </div>
+        <div class="featured-bottom">
+          <div><p class="name">Jason Wang</p><p class="meta">Victoria &nbsp;·&nbsp; Expires 20/05/2029</p></div>
+        </div>
+      </button>
+      <div class="section-label" style="padding-top:6px;"><span>Government services</span></div>
+      <div class="service-grid">
+        <button class="service-tile" onclick="openDetail('ato')"><div class="tile-icon" style="background:#00304518;" data-icon="briefcase" data-size="18" data-color="#003045"></div><p class="tile-title">ATO</p><p class="tile-sub">Tax &amp; super</p></button>
+        <button class="service-tile" onclick="openDetail('medicare')"><div class="tile-icon" style="background:#0B3D9118;" data-icon="heart" data-size="18" data-color="#0B3D91"></div><p class="tile-title">Medicare</p><p class="tile-sub">Health cover</p></button>
+        <button class="service-tile" onclick="openDetail('mygov')"><div class="tile-icon" style="background:#C9A15A22;" data-icon="user" data-size="18" data-color="#C9A15A"></div><p class="tile-title">myGov</p><p class="tile-sub">Linked account</p></button>
+        <button class="service-tile" onclick="openDetail('vehicle')"><div class="tile-icon" style="background:#C8102E18;" data-icon="car" data-size="18" data-color="#C8102E"></div><p class="tile-title">Vehicle Rego</p><p class="tile-sub">Renew &amp; check</p></button>
+      </div>
+    </div>
+  </div>
+  <div class="tabbar" id="tabbar-home"></div>
+</div>
+
+<div class="view" id="view-licence">
+  <div class="detail">
+    <div class="statusbar" data-statusbar></div>
+    <div class="lic-topbar">
+      <button class="back" onclick="closeDetail()"><span data-icon="chevron-left" data-size="22" data-color="#F5821F"></span></button>
+      <div class="title">View details</div>
+    </div>
+    <div class="lic-refresh" id="licRefresh">Last refreshed 25 May 2026 9:00pm</div>
+    <div class="lic-banner"><div><p class="b-title">PROBATIONARY DRIVER LICENCE</p><p class="b-sub">Victoria Australia</p></div><span class="b-mark">VIC ROADS</span></div>
+    <div class="lic-green"><div class="lic-photo"><div class="holo-overlay" id="holoOverlay"></div><img src="image.jpg" alt="Licence photo"></div></div>
+    <div class="lic-tabs">
+      <button class="lic-tab active" onclick="openDetail('licence')">Licence</button>
+      <button class="lic-tab" onclick="openDetail('identity')">Identity</button>
+      <button class="lic-tab" onclick="openDetail('age')">Age</button>
+    </div>
+    <div class="lic-body">
+      <p class="lic-name">JASON WANG</p>
+      <div class="lic-fields">
+        <div><p class="f-label">Licence number</p><p class="f-value">2573627</p></div>
+        <div><p class="f-label">Expiry</p><p class="f-value">20/05/2029</p></div>
+        <div><p class="f-label">Licence type</p><p class="f-value p-tag">Car <span class="p-badge">P</span></p></div>
+        <div><p class="f-label">Date of birth</p><p class="f-value">26/04/2007</p></div>
+      </div>
+      <div class="lic-address">
+        <p class="f-label">Address</p>
+        <p class="f-value">17 Eustace Street</p>
+        <p class="f-value">Manly NSW 2095</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="view" id="view-identity">
+  <div class="detail"><div class="statusbar" data-statusbar></div><div class="topbar"><button class="back" onclick="closeDetail()"><span data-icon="chevron-left" data-size="22" data-color="#132226"></span></button><div class="title">Identity</div></div><div class="svc-banner" style="background:linear-gradient(135deg,#5A4212,#C9A15A);"><p class="s-title">Identity details</p><p class="s-sub">Verified identity profile</p></div><div class="svc-body"><div class="svc-card"><div class="svc-card-head"><span data-icon="user" data-size="16" data-color="#C9A15A"></span><span class="t">Identity profile</span></div><div class="svc-row"><span class="k">Full name</span><span class="v">Jason Wang</span></div><div class="svc-row"><span class="k">DOB</span><span class="v">26/04/2007</span></div><div class="svc-row"><span class="k">Status</span><span class="v">Verified</span></div></div></div></div>
+</div>
+
+<div class="view" id="view-age">
+  <div class="detail"><div class="statusbar" data-statusbar></div><div class="topbar"><button class="back" onclick="closeDetail()"><span data-icon="chevron-left" data-size="22" data-color="#132226"></span></button><div class="title">Age</div></div><div class="svc-banner" style="background:linear-gradient(135deg,#082A63,#0B3D91);"><p class="s-title">Age card</p><p class="s-sub">Proof of age information</p></div><div class="svc-body"><div class="svc-card"><div class="svc-card-head"><span data-icon="heart" data-size="16" data-color="#0B3D91"></span><span class="t">Age details</span></div><div class="svc-row"><span class="k">Age status</span><span class="v">Adult</span></div><div class="svc-row"><span class="k">Date of birth</span><span class="v">26/04/2007</span></div><div class="svc-row"><span class="k">Proof accepted</span><span class="v">Yes</span></div></div></div></div>
+</div>
+
+<div class="view" id="view-ato">
+  <div class="detail"><div class="statusbar" data-statusbar></div><div class="topbar"><button class="back" onclick="closeDetail()"><span data-icon="chevron-left" data-size="22" data-color="#132226"></span></button><div class="title">ATO</div></div><div class="svc-banner" style="background:linear-gradient(135deg,#001B2E,#003045);"><p class="s-title">Australian Taxation Office</p><p class="s-sub">Tax and superannuation</p></div><div class="svc-body"><div class="svc-card"><div class="svc-card-head"><span data-icon="briefcase" data-size="16" data-color="#003045"></span><span class="t">Your details</span></div><div class="svc-row"><span class="k">Tax file number</span><span class="v">723 926 137</span></div><div class="svc-row"><span class="k">Income year</span><span class="v">2025–26</span></div><div class="svc-row"><span class="k">Estimated refund</span><span class="v">$3,475.96</span></div></div><div class="svc-card"><div class="svc-card-head"><span data-icon="wallet" data-size="16" data-color="#003045"></span><span class="t">Super accounts</span></div><div class="svc-row"><span class="k">Fund</span><span class="v">OFFICIAL Super</span></div><div class="svc-row"><span class="k">Balance</span><span class="v">$1,131.23</span></div></div></div></div>
+</div>
+
+<div class="view" id="view-medicare">
+  <div class="detail"><div class="statusbar" data-statusbar></div><div class="topbar"><button class="back" onclick="closeDetail()"><span data-icon="chevron-left" data-size="22" data-color="#132226"></span></button><div class="title">Medicare</div></div><div class="svc-banner" style="background:linear-gradient(135deg,#082A63,#0B3D91);"><p class="s-title">Medicare</p><p class="s-sub">Health cover card</p></div><div class="svc-body"><div class="svc-card"><div class="svc-card-head"><span data-icon="heart" data-size="16" data-color="#0B3D91"></span><span class="t">Card details</span></div><div class="svc-row"><span class="k">Medicare number</span><span class="v">2676 30173 8</span></div><div class="svc-row"><span class="k">Reference</span><span class="v">2</span></div><div class="svc-row"><span class="k">Valid to</span><span class="v">05/2029</span></div></div><div class="svc-card"><div class="svc-card-head"><span data-icon="cal" data-size="16" data-color="#0B3D91"></span><span class="t">Recent claims</span></div><div class="svc-row"><span class="k">GP visit</span><span class="v">$3.20 rebate</span></div><div class="svc-row"><span class="k">Pharmacy</span><span class="v">$21.22 rebate</span></div></div><div class="svc-card"><div class="svc-card-head"><span data-icon="external" data-size="16" data-color="#0B3D91"></span><span class="t">Services Australia</span></div><a class="ext-link" href="https://www.servicesaustralia.gov.au/medicare" target="_blank" rel="noopener noreferrer">https://www.servicesaustralia.gov.au/medicare</a></div></div></div>
+</div>
+
+<div class="view" id="view-mygov">
+  <div class="detail"><div class="statusbar" data-statusbar></div><div class="topbar"><button class="back" onclick="closeDetail()"><span data-icon="chevron-left" data-size="22" data-color="#132226"></span></button><div class="title">myGov</div></div><div class="svc-banner" style="background:linear-gradient(135deg,#5A4212,#C9A15A);"><p class="s-title">myGov</p><p class="s-sub">Linked services</p></div><div class="svc-body"><div class="svc-card"><div class="svc-card-head"><span data-icon="user" data-size="16" data-color="#C9A15A"></span><span class="t">Account</span></div><div class="svc-row"><span class="k">myGov ID</span><span class="v">9528 7249</span></div><div class="svc-row"><span class="k">Linked services</span><span class="v">4</span></div></div><div class="svc-card"><div class="svc-card-head"><span data-icon="landmark" data-size="16" data-color="#C9A15A"></span><span class="t">Linked</span></div><div class="svc-row"><span class="k">ATO</span><span class="v">Linked</span></div><div class="svc-row"><span class="k">Medicare</span><span class="v">Linked</span></div><div class="svc-row"><span class="k">Centrelink</span><span class="v">Not linked</span></div></div></div></div>
+</div>
+
+<div class="view" id="view-vehicle">
+  <div class="detail"><div class="statusbar" data-statusbar></div><div class="topbar"><button class="back" onclick="closeDetail()"><span data-icon="chevron-left" data-size="22" data-color="#132226"></span></button><div class="title">Vehicle Rego</div></div><div class="svc-banner" style="background:linear-gradient(135deg,#7A0A1D,#C8102E);"><p class="s-title">Vehicle Registration</p><p class="s-sub">VicRoads sample record</p></div><div class="svc-body"><div class="svc-card"><div class="svc-card-head"><span data-icon="car" data-size="16" data-color="#C8102E"></span><span class="t">Vehicle details</span></div><div class="svc-row"><span class="k">Plate</span><span class="v">CVJ85H</span></div><div class="svc-row"><span class="k">Make / model</span><span class="v">Honda Civic</span></div><div class="svc-row"><span class="k">Rego expiry</span><span class="v">43/24/2594</span></div><div class="svc-row"><span class="k">Status</span><span class="v">Current</span></div><div class="svc-card-head" style="margin-top:10px;"><span data-icon="external" data-size="16" data-color="#C8102E"></span><span class="t">VicRoads</span></div><a class="ext-link" href="https://www.vicroads.vic.gov.au/" target="_blank" rel="noopener noreferrer">https://www.vicroads.vic.gov.au/</a></div></div></div>
+</div>
+
+<div class="view" id="view-notifications">
+  <div class="placeholder">
+    <div class="statusbar" data-statusbar></div>
+    <div class="placeholder-mid"><div class="placeholder-icon" data-icon="bell" data-size="22" data-color="#0B3D91"></div><h2>Alerts</h2><p>Tap an alert to see the message.</p></div>
+    <div class="alert-list" id="alertList"></div>
+  </div>
+  <div class="tabbar" id="tabbar-notifications"></div>
+</div>
+
+<div class="view" id="view-profile">
+  <div class="profile">
+    <div class="statusbar" data-statusbar></div>
+    <div class="profile-head"><h1>Jason Wang</h1><p>jason.wangg0420@gmail.com</p></div>
+    <div class="profile-list" id="profile-list"></div>
+  </div>
+  <div class="tabbar" id="tabbar-profile"></div>
+</div>
+
+<div class="view" id="view-alert-message">
+  <div class="detail">
+    <div class="statusbar" data-statusbar></div>
+    <div class="topbar"><button class="back" onclick="closeDetail()"><span data-icon="chevron-left" data-size="22" data-color="#132226"></span></button><div class="title">Alert message</div></div>
+    <div class="svc-body">
+      <div class="svc-card">
+        <div class="svc-card-head"><span data-icon="bell" data-size="16" data-color="#0B3D91"></span><span class="t" id="alertTitle">Alert</span></div>
+        <p id="alertText" style="margin:0;font-size:13px;line-height:1.5;color:var(--ink);"></p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const ICONS = {
+  fingerprint:(s,c)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.8" stroke-linecap="round"><path d="M12 11a3 3 0 0 1 3 3v1a8 8 0 0 1-.34 2.3"/><path d="M8 15v-1a4 4 0 0 1 8 0"/><path d="M5 12.5a7 7 0 0 1 12.8-3.9"/><path d="M17.5 9a9 9 0 0 1 1.5 5v1.5"/><path d="M4 12.5a9 9 0 0 0 1.5 6.5"/><path d="M12 8a5 5 0 0 1 5 5v1a10 10 0 0 1-.5 3"/><path d="M8.5 20a7.5 7.5 0 0 1-1.4-2.6"/></svg>`,
+  chevron:(s,c)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>`,
+  "chevron-left":(s,c)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>`,
+  user:(s,c)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21a8 8 0 0 0-16 0"/><circle cx="12" cy="7" r="4"/></svg>`,
+  car:(s,c)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h14M5 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0Zm10 0a2 2 0 1 0 4 0 2 2 0 1 0-4 0ZM3 17V11l2-5h14l2 5v6"/></svg>`,
+  bell:(s,c)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 5 2 6 2 6H4s2-1 2-6Z"/><path d="M10 21a2 2 0 0 0 4 0"/></svg>`,
+  wallet:(s,c,active)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="${active?2.4:1.8}" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h13a1 1 0 0 1 1 1v3H5a2 2 0 0 1-2-2Z"/><path d="M3 7v10a2 2 0 0 0 2 2h14a1 1 0 0 0 1-1V10a1 1 0 0 0-1-1H5"/><circle cx="16" cy="14" r="1.3" fill="${c}" stroke="none"/></svg>`,
+  home:(s,c,active)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="${active?2.4:1.8}" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7"/><path d="M5 9v10a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9"/></svg>`,
+  settings:(s,c)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>`,
+  briefcase:(s,c)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>`,
+  heart:(s,c)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 8.6a5.5 5.5 0 0 0-9.4-3.9L12 5.3l-.6-.6A5.5 5.5 0 1 0 3.2 12.3L12 21l8.8-8.7a5.5 5.5 0 0 0 0-3.7Z"/></svg>`,
+  landmark:(s,c)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7"/><path d="M5 10v9M10 10v9M14 10v9M19 10v9M3 21h18"/></svg>`,
+  external:(s,c)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg>`,
+  cal:(s,c)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>`
+};
+function iconSVG(name,size,color,active){ return ICONS[name] ? ICONS[name](size,color,active) : ''; }
+function statusBarSVG(){ return `<span>9:41</span><div class="statusbar-icons"><svg width="18" height="11" viewBox="0 0 18 11" fill="none"><rect x="0" y="7" width="3" height="4" rx="0.5" fill="currentColor"/><rect x="4.5" y="5" width="3" height="6" rx="0.5" fill="currentColor"/><rect x="9" y="3" width="3" height="8" rx="0.5" fill="currentColor"/><rect x="13.5" y="0" width="3" height="11" rx="0.5" fill="currentColor"/></svg><svg width="16" height="11" viewBox="0 0 16 11" fill="none"><path d="M8 2.5C10.5 2.5 12.7 3.5 14 5L8 11L2 5C3.3 3.5 5.5 2.5 8 2.5Z" fill="currentColor"/></svg><svg width="24" height="12" viewBox="0 0 24 12" fill="none"><rect x="0.5" y="0.5" width="20" height="11" rx="2.5" stroke="currentColor"/><rect x="2" y="2" width="15" height="8" rx="1.5" fill="currentColor"/><rect x="21.5" y="4" width="1.5" height="4" rx="0.7" fill="currentColor"/></svg></div>`; }
+function paintIcons(root){ root.querySelectorAll('[data-icon]').forEach(el=>{ el.innerHTML=iconSVG(el.getAttribute('data-icon'), el.getAttribute('data-size')||20, el.getAttribute('data-color')||'#000'); }); root.querySelectorAll('[data-statusbar]').forEach(el=>el.innerHTML=statusBarSVG()); }
+paintIcons(document);
+
+const TABS=[{id:'home',label:'Home',icon:'home'},{id:'notifications',label:'Alerts',icon:'bell'},{id:'profile',label:'Account',icon:'user'}];
+function renderTabbar(container, activeId){ container.innerHTML = TABS.map(t=>{ const active=t.id===activeId, color=active?'#0B3D91':'#8A9694'; return `<button class="tab ${active?'active':''}" onclick="goTab('${t.id}')">${iconSVG(t.icon,22,color,active)}<span>${t.label}</span></button>`; }).join(''); }
+function renderAllTabbars(activeId){ ['home','notifications','profile'].forEach(id=>{ const el=document.getElementById('tabbar-'+id); if(el) renderTabbar(el,activeId); }); }
+renderAllTabbars('home');
+
+function setNow(){ const d=new Date(); const t=d.toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}); const el=document.getElementById('licRefresh'); if(el) el.textContent = `Last refreshed ${d.toLocaleDateString([], {day:'2-digit', month:'short', year:'numeric'})} ${t}`; }
+setNow();
+
+document.getElementById('profile-list').innerHTML = [
+  ['Personal details','Jason Wang · DOB 26/04/2007'],
+  ['Linked accounts','ATO, Medicare, MyGov'],
+  ['Notifications','Login alerts · Renewal reminders'],
+  ['Privacy & security','Face ID · Passcode'],
+  ['Help & support','Contact · FAQs']
+].map(([t,s])=>`<div class="profile-row"><div class="profile-row-left">${iconSVG('settings',16,'#0B3D91')}<div><div class="label">${t}</div><div style="font-size:11px;color:var(--muted);margin-top:2px;">${s}</div></div></div>${iconSVG('chevron',16,'#B8C2C0')}</div>`).join('');
+
+const ALERTS = [
+  {title:'Centrelink payment update', service:'Centrelink', icon:'wallet', color:'#0B3D91', msg:'Your next payment is scheduled for Friday. Check your payment summary for the latest details.'},
+  {title:'VicRoads roadworks notice', service:'VicRoads', icon:'car', color:'#C8102E', msg:'Roadworks are scheduled on your usual route next week. Expect delays during morning peak hours.'},
+  {title:'ADF recruiting information', service:'Australian Defence Force', icon:'landmark', color:'#082A63', msg:'New recruiting sessions are now available. Tap to view entry pathways and upcoming information events.'},
+  {title:'Medicare claim processed', service:'Medicare', icon:'heart', color:'#0B3D91', msg:'A recent Medicare claim has been processed successfully. Check your claim history for more details.'},
+  {title:'ATO correspondence', service:'ATO', icon:'briefcase', color:'#003045', msg:'Your latest tax correspondence is ready to view. Open the message to review the summary.'},
+  {title:'Emergency alerts', service:'Emergency Services', icon:'bell', color:'#F5821F', msg:'Severe weather information has been issued for selected regions. Please stay updated with official channels.'}
+];
+document.getElementById('alertList').innerHTML = ALERTS.map((a,i)=>`<button class="alert-item" onclick="openAlert(${i})"><div class="left"><div style="width:40px;height:40px;border-radius:12px;background:${a.color}18;display:flex;align-items:center;justify-content:center;">${iconSVG(a.icon,18,a.color)}</div><div style="min-width:0;"><div style="font-size:13px;font-weight:700;color:var(--ink);">${a.title}</div><div class="meta">${a.service}</div></div></div>${iconSVG('chevron',16,'#B8C2C0')}</button>`).join('');
+
+let currentTab='home';
+function showView(id){ document.querySelectorAll('.view').forEach(v=>v.classList.remove('active')); document.getElementById(id).classList.add('active'); }
+function unlock(){ showView('view-'+currentTab); }
+function goTab(id){ currentTab=id; renderAllTabbars(id); showView('view-'+id); }
+function openDetail(which){ showView('view-'+which); }
+function closeDetail(){ showView('view-'+currentTab); }
+function openAlert(i){ const a=ALERTS[i]; document.getElementById('alertTitle').textContent=a.title; document.getElementById('alertText').textContent=a.msg; showView('view-alert-message'); }
+
+let refreshing=false;
+const homeScroll=document.getElementById('homeScroll');
+const overlay=document.getElementById('refreshOverlay');
+if(homeScroll && overlay){
+  homeScroll.addEventListener('touchstart', e=>{ homeScroll._y=e.touches[0].clientY; });
+  homeScroll.addEventListener('touchend', e=>{
+    const endY=e.changedTouches[0].clientY;
+    if(homeScroll.scrollTop===0 && homeScroll._y && endY-homeScroll._y>55 && !refreshing){
+      refreshing=true;
+      overlay.classList.add('show');
+      setTimeout(()=>{ setNow(); overlay.classList.remove('show'); refreshing=false; }, 1200);
+    }
+  });
+}
+
+const holo = document.getElementById('holoOverlay');
+function updateHoloFromTilt(x, y){
+  if(!holo) return;
+  const hx = Math.max(-18, Math.min(18, x * 10));
+  const hy = Math.max(-18, Math.min(18, y * 10));
+  holo.style.setProperty('--hx', hx + 'px');
+  holo.style.setProperty('--hy', hy + 'px');
+}
+if (window.DeviceOrientationEvent) {
+  window.addEventListener('deviceorientation', e => {
+    const x = (e.gamma || 0) / 4;
+    const y = (e.beta || 0) / 6;
+    updateHoloFromTilt(x, y);
+  }, true);
+}
+window.addEventListener('devicemotion', e => {
+  const a = e.accelerationIncludingGravity || e.acceleration;
+  if (a) updateHoloFromTilt((a.x || 0) / 2, (a.y || 0) / 2);
+});
+
+showView('view-lock');
+</script>
+</body>
+</html>
